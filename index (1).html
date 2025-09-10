@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Stroop 반응속도 게임</title>
+<style>
+  :root { --bg:#0b1220; --card:#0f1724; --accent:#7c3aed; --muted:#9fb0c9; }
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans KR',Arial;}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#071126 0%, #081428 60%, #071022 100%);color:#eef6ff;}
+  .wrap{max-width:900px;margin:18px auto;padding:16px;}
+  header{display:flex;gap:12px;align-items:center;}
+  .logo{width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#2563eb);display:flex;align-items:center;justify-content:center;font-weight:700;}
+  h1{margin:0;font-size:18px;}
+  p.lead{margin:6px 0 14px;color:var(--muted);font-size:14px;}
+  .card{background:rgba(255,255,255,0.03);padding:14px;border-radius:12px;box-shadow:0 8px 24px rgba(2,6,23,.6);}
+  .center{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:260px;padding:14px;}
+  #stimulus{font-size:56px;font-weight:800;margin:8px 0;min-height:70px;display:flex;align-items:center;justify-content:center;}
+  .btn-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px;}
+  .color-btn{flex:1 1 40%;min-width:120px;padding:12px;border-radius:10px;border:0;color:#fff;font-weight:700;box-shadow:0 6px 18px rgba(2,6,23,.5);cursor:pointer;font-size:16px;}
+  .small{font-size:13px;color:var(--muted);}
+  .top-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;}
+  .stat{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;text-align:center;font-size:13px;}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;color:var(--muted);}
+  th,td{padding:6px;border-bottom:1px dashed rgba(255,255,255,0.03);text-align:left;}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .control{padding:8px 10px;border-radius:8px;border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;}
+  .start-screen{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;padding:30px 10px;}
+  .center-small{display:flex;gap:10px;align-items:center;}
+  @media (max-width:520px){ #stimulus{font-size:44px;} .color-btn{min-width:110px;font-size:15px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">ST</div>
+    <div>
+      <h1>Stroop 반응속도 게임</h1>
+      <p class="lead">글자의 의미가 아닌 글자의 <strong>색</strong>을 골라 반응속도를 측정합니다. (20문제)</p>
+    </div>
+  </header>
+
+  <div class="card" id="startCard">
+    <div class="start-screen">
+      <div class="small">모바일/데스크탑 가능 — 아래 시작 버튼을 누르면 20문제(연습 없이) 게임이 시작됩니다.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+        <button id="startBtn" class="control">게임 시작</button>
+        <label style="display:flex;align-items:center;gap:6px;color:var(--muted);">
+          <span class="small">문제 수</span>
+          <input id="trialCount" type="number" value="20" min="6" max="200" style="width:72px;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit;">
+        </label>
+      </div>
+      <div class="small">설명: 화면에 글자(예: \"빨강\")가 뜨고 글자의 <em>색</em>은 임의로 설정됩니다. 글자 의미가 아니라 글자 <strong>색</strong>을 가진 버튼을 눌러줘.</div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="gameCard" style="margin-top:12px;">
+    <div class="top-row">
+      <div class="small">진행: <span id="current">0</span>/<span id="total">20</span></div>
+      <div class="small">정답률: <span id="acc">-</span></div>
+    </div>
+
+    <div class="center">
+      <div id="stimulus" aria-live="polite"></div>
+      <div class="btn-row" id="buttons"></div>
+      <div class="small" id="feedback">빠르게 색을 선택하세요.</div>
+      <div style="margin-top:8px;" class="center-small">
+        <button id="confirmBtn" class="control" style="display:none;background:#2b6cb0">확인</button>
+        <button id="downloadBtn" class="control" style="background:#16a34a;display:none">CSV 저장</button>
+        <button id="restartBtn" class="control" style="background:#ef4444;display:none">처음으로</button>
+      </div>
+    </div>
+
+    <div class="stats" id="statGrid" style="display:none">
+      <div class="stat"><div class="small">평균(ms)</div><div id="avg">-</div></div>
+      <div class="stat"><div class="small">중간값(ms)</div><div id="med">-</div></div>
+      <div class="stat"><div class="small">표준편차(ms)</div><div id="sd">-</div></div>
+    </div>
+
+    <div id="resultTableWrap" style="display:none">
+      <table id="resultTable">
+        <thead><tr><th>#</th><th>단어</th><th>색</th><th>정답</th><th>응답(ms)</th><th>정오</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px;">
+    <h3 style="margin:6px 0 8px">과학적 설명 (간단)</h3>
+    <p class="small">이 게임은 단어의 의미와 글자 색이 충돌할 때(불일치) 뇌가 정보를 선택하고 억제하는 과정이 필요하므로 반응 속도가 느려진다. 따라서 반응 시간 측정으로 의식적 반응 속도를 평가할 수 있다.</p>
+  </div>
+
+</div>
+
+<!-- 효과음 (공용 URL 사용) -->
+<audio id="snd-correct" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+<audio id="snd-wrong" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+
+<script>
+(function(){
+  const COLORS = [
+    {key:'red', label:'빨강', css:'#ef4444'},
+    {key:'blue', label:'파랑', css:'#2563eb'},
+    {key:'green', label:'초록', css:'#16a34a'},
+    {key:'yellow', label:'노랑', css:'#f59e0b'}
+  ];
+
+  let total = 20;
+  let current = 0;
+  let startTime = 0;
+  let results = [];
+  let waiting = false;
+
+  const startCard = document.getElementById('startCard');
+  const gameCard = document.getElementById('gameCard');
+  const startBtn = document.getElementById('startBtn');
+  const trialCountInput = document.getElementById('trialCount');
+  const stimulus = document.getElementById('stimulus');
+  const buttonsDiv = document.getElementById('buttons');
+  const currentEl = document.getElementById('current');
+  const totalEl = document.getElementById('total');
+  const avgEl = document.getElementById('avg');
+  const medEl = document.getElementById('med');
+  const sdEl = document.getElementById('sd');
+  const resultTable = document.getElementById('resultTable').querySelector('tbody');
+  const resultTableWrap = document.getElementById('resultTableWrap');
+  const statGrid = document.getElementById('statGrid');
+  const feedback = document.getElementById('feedback');
+  const confirmBtn = document.getElementById('confirmBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const accEl = document.getElementById('acc');
+
+  const sndCorrect = document.getElementById('snd-correct');
+  const sndWrong = document.getElementById('snd-wrong');
+
+  function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+
+  function newGame(){
+    total = Math.max(6, Math.min(200, parseInt(trialCountInput.value)||20));
+    current = 0;
+    results = [];
+    totalEl.textContent = total;
+    currentEl.textContent = current;
+    avgEl.textContent = '-'; medEl.textContent='-'; sdEl.textContent='-';
+    resultTable.innerHTML='';
+    resultTableWrap.style.display='none';
+    statGrid.style.display='none';
+    confirmBtn.style.display='none';
+    downloadBtn.style.display='none';
+    restartBtn.style.display='none';
+    accEl.textContent='-';
+    startCard.classList.add('hidden');
+    gameCard.classList.remove('hidden');
+    nextTrial();
+  }
+
+  function endGame(){
+    feedback.textContent = '실험 종료! 결과를 확인하세요.';
+    // show stats
+    const rts = results.map(r=>r.rt).filter(r=>r!=null);
+    if(rts.length){
+      const mean = Math.round(rts.reduce((a,b)=>a+b,0)/rts.length);
+      const sorted = rts.slice().sort((a,b)=>a-b);
+      const mid = sorted.length%2 ? sorted[(sorted.length-1)/2] : (sorted[sorted.length/2-1]+sorted[sorted.length/2])/2;
+      const sd = Math.round(Math.sqrt(rts.reduce((a,b)=>a+(b-mean)**2,0)/rts.length));
+      avgEl.textContent = mean;
+      medEl.textContent = Math.round(mid);
+      sdEl.textContent = sd;
+      statGrid.style.display='grid';
+    }
+    // fill table
+    resultTable.innerHTML='';
+    results.forEach(r=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${r.index}</td><td>${r.wordLabel}</td><td>${r.colorLabel}</td><td>${r.correctLabel}</td><td>${r.rt==null?'-':r.rt}</td><td>${r.correct? 'O':'X'}</td>`;
+      resultTable.appendChild(tr);
+    });
+    resultTableWrap.style.display='block';
+    confirmBtn.style.display='inline-block';
+    downloadBtn.style.display='inline-block';
+    restartBtn.style.display='inline-block';
+    // accuracy
+    const correctCount = results.filter(r=>r.correct).length;
+    accEl.textContent = results.length ? Math.round(100*correctCount/results.length)+'%' : '-';
+  }
+
+  function renderButtons(randomize){
+    buttonsDiv.innerHTML='';
+    const list = randomize ? shuffle(COLORS.slice()) : COLORS.slice();
+    list.forEach(col=>{
+      const btn = document.createElement('button');
+      btn.className='color-btn';
+      btn.style.background = col.css;
+      btn.textContent = col.label;
+      btn.dataset.key = col.key;
+      btn.onclick = ()=> onChoice(col.key);
+      buttonsDiv.appendChild(btn);
+    });
+  }
+
+  function nextTrial(){
+    waiting = false;
+    current++;
+    if(current>total){ endGame(); return; }
+    currentEl.textContent = current;
+    // prepare stimulus: random word and random color (can be congruent or incongruent)
+    const wordObj = COLORS[Math.floor(Math.random()*COLORS.length)];
+    const colorObj = COLORS[Math.floor(Math.random()*COLORS.length)];
+    stimulus.textContent = wordObj.label;
+    stimulus.style.color = colorObj.css;
+    // randomize button placement each trial for unpredictability
+    renderButtons(true);
+    feedback.textContent = '색을 보고 버튼을 눌러! (글자 의미 아님)';
+    // start timer
+    startTime = performance.now();
+    waiting = true;
+    // store meta on stimulus for answer check
+    stimulus.dataset.meta = JSON.stringify({word:wordObj.key, color:colorObj.key, wordLabel:wordObj.label, colorLabel:colorObj.label});
+  }
+
+  function onChoice(choiceKey){
+    if(!waiting) return;
+    waiting = false;
+    const now = performance.now();
+    const rt = Math.round(now - startTime);
+    const meta = JSON.parse(stimulus.dataset.meta || '{}');
+    const correct = choiceKey === meta.color;
+    // play sound
+    try{
+      if(correct){ sndCorrect.currentTime = 0; sndCorrect.play(); }
+      else { sndWrong.currentTime = 0; sndWrong.play(); }
+    }catch(e){ /* 음성 권한 등에서 실패할 수 있음 */ }
+    // record
+    results.push({
+      index: current,
+      wordKey: meta.word,
+      colorKey: meta.color,
+      wordLabel: meta.wordLabel,
+      colorLabel: meta.colorLabel,
+      correctLabel: COLORS.find(c=>c.key===meta.color).label,
+      rt: rt,
+      correct: correct
+    });
+    // short feedback blink
+    feedback.textContent = correct ? `정답! ${rt} ms` : `오답! ${rt} ms`;
+    // next after small delay
+    setTimeout(()=>{ nextTrial(); }, 350);
+  }
+
+  startBtn.addEventListener('click', newGame);
+  confirmBtn.addEventListener('click', ()=>{
+    // return to start and shuffle nothing here — start screen will allow new game
+    startCard.classList.remove('hidden');
+    gameCard.classList.add('hidden');
+  });
+  downloadBtn.addEventListener('click', ()=>{
+    const header = ['index,word,color,correctLabel,rt,correct'];
+    const lines = results.map(r=>`${r.index},${r.wordLabel},${r.colorLabel},${r.correctLabel},${r.rt},${r.correct}`);
+    const csv = header.concat(lines).join('\\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'stroop_results.csv'; a.click(); URL.revokeObjectURL(url);
+  });
+  restartBtn.addEventListener('click', ()=>{ location.reload(); });
+
+  // initial render
+  renderButtons(true);
+
+})();
+</script>
+</body>
+</html>
